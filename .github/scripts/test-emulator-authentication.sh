@@ -8,7 +8,18 @@ adb shell df -h /data
 adb install test-fixture/build/outputs/apk/debug/test-fixture-debug.apk
 adb install app/build/outputs/apk/opensource/debug/app-opensource-debug.apk
 adb install app/build/outputs/apk/androidTest/opensource/debug/app-opensource-debug-androidTest.apk
-trap 'adb logcat -d -s ForegroundProtectionTest:I > foreground-test-log.txt || true' EXIT
+report_failures() {
+  adb logcat -d -s ForegroundProtectionTest:I > foreground-test-log.txt || true
+  # Surface failure details as workflow annotations so they are visible
+  # on the run page without downloading artifacts.
+  for f in restart-prepare-results.txt restart-verify-results.txt reboot-prepare-results.txt reboot-verify-results.txt authentication-test-results.txt foreground-test-log.txt; do
+    [[ -f "$f" ]] || continue
+    grep -E 'FAILURES|Failure|AssertionError|Timed out|expected|but was|Exception|Error' "$f" | head -20 | while IFS= read -r line; do
+      echo "::error title=$f::${line//%/%25}"
+    done || true
+  done
+}
+trap report_failures EXIT
 adb shell am instrument -w -e class 'com.example.RestartPersistenceTest#prepareFailedAttempt' \
   "$package_id.test/androidx.test.runner.AndroidJUnitRunner" | tee restart-prepare-results.txt
 grep -Eq '^OK \(1 test\)' restart-prepare-results.txt
