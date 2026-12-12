@@ -192,7 +192,7 @@ class ForegroundProtectionTest {
                 // On older APIs UiAutomation can suppress other accessibility
                 // services; disconnect it while waiting for the real service
                 // to observe the fixture, then reconnect for assertions.
-                automation.destroy()
+                runCatching { automation.javaClass.getMethod("destroy").invoke(automation) }
                 val deadline = SystemClock.elapsedRealtime() + 20_000
                 while (!observed && SystemClock.elapsedRealtime() < deadline) {
                     observed = AppLockManager.isForegroundTarget(fixture)
@@ -207,7 +207,7 @@ class ForegroundProtectionTest {
             shell("input keyevent KEYCODE_HOME")
             SystemClock.sleep(1000)
             shell("am start -W -n $fixture/.FixtureActivity")
-            automation.destroy()
+            runCatching { automation.javaClass.getMethod("destroy").invoke(automation) }
             try {
                 eventually("service observed fixture foreground", 30_000) { AppLockManager.isForegroundTarget(fixture) }
             } finally {
