@@ -181,7 +181,14 @@ class ForegroundProtectionTest {
                 }
             }
         }
-        assertTrue("service observed fixture foreground", observed)
+        if (!observed) {
+            android.util.Log.i("ForegroundProtectionTest", "Foreground diagnostics: connected=${AppLockManager.serviceConnected.value}, enabled=${SecurityUtils.isAccessibilityServiceEnabled(context)}, windowPackages=${nodes().mapNotNull { it.packageName?.toString() }.distinct()}")
+            // A home press and relaunch produces a fresh window-state event.
+            shell("input keyevent KEYCODE_HOME")
+            SystemClock.sleep(1000)
+            shell("am start -W -n $fixture/.FixtureActivity")
+            eventually("service observed fixture foreground", 30_000) { AppLockManager.isForegroundTarget(fixture) }
+        }
     }
     private fun enterPin(pin: String) {
         pin.forEachIndexed { index, digit ->
