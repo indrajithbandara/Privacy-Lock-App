@@ -14,7 +14,7 @@ report_failures() {
   # on the run page without downloading artifacts.
   for f in restart-prepare-results.txt restart-verify-results.txt reboot-prepare-results.txt reboot-verify-results.txt authentication-test-results.txt foreground-test-log.txt; do
     [[ -f "$f" ]] || continue
-    grep -E 'FAILURES|Failure|AssertionError|Timed out|expected|but was|Exception|Error|ForegroundProtectionTest|Tests run' "$f" | head -40 | while IFS= read -r line; do
+    grep -E 'Tests run:|AssertionError|Timed out|diagnostics|FAILURES' "$f" | head -10 | while IFS= read -r line; do
       echo "::error title=$f::${line//%/%25}"
     done || true
   done

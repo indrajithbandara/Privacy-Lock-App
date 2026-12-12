@@ -7,7 +7,7 @@ log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
 for attempt in 1 2 3; do
   if gradle "$@" 2>&1 | tee "$log"; then exit 0; fi
-  if [[ "$attempt" == 3 ]] || ! grep -Eq 'Plugin \[id: .org\.jetbrains\.kotlin\.plugin\.compose.*was not found|could not resolve plugin artifact.*org\.jetbrains\.kotlin\.plugin\.compose' "$log"; then
+  if [[ "$attempt" == 3 ]] || ! grep -Eq 'UnknownPluginException|was not found in any of the following sources|could not resolve plugin artifact' "$log"; then
     grep -E 'FAILURE|error:|Could not|failed|Exception' "$log" | head -30 | while IFS= read -r line; do
       echo "::error title=gradle-build::${line//%/%25}"
     done || true
