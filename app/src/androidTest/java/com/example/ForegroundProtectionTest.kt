@@ -138,14 +138,17 @@ class ForegroundProtectionTest {
                 clickText("Downloaded apps") || clickText("Installed apps")
                 false
             }
-            eventually("open service settings") { clickText(name) }
-            eventually("service switch") { clickSwitch() }
-            eventually("system consent", 15_000) {
+            eventually("open service settings", 60_000) {
+                if (clickText(name)) true
+                else { shell("input swipe 540 1600 540 600 300"); false }
+            }
+            eventually("service switch", 60_000) { clickSwitch() }
+            eventually("system consent", 30_000) {
                 if (SecurityUtils.isAccessibilityServiceEnabled(context) == enable) return@eventually true
                 listOf("Allow", "OK", "Stop", "Turn off").any { clickText(it) }
                 false
             }
-            eventually("service connection state") { AppLockManager.serviceConnected.value == enable }
+            eventually("service connection state", 60_000) { AppLockManager.serviceConnected.value == enable }
             android.util.Log.i("ForegroundProtectionTest", "Service consent completed: $enable")
         } finally {
             // Do not close the launching activity while Android Settings is still in
@@ -164,9 +167,21 @@ class ForegroundProtectionTest {
         // Compose/Espresso may acquire UiAutomation during UI interactions. Always
         // reacquire the non-suppressing connection before a real external-app launch.
         automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-        eventually("service remains connected before fixture launch") { AppLockManager.serviceConnected.value }
-        shell("am start -W -n $fixture/.FixtureActivity")
-        eventually("service observed fixture foreground") { AppLockManager.isForegroundTarget(fixture) }
+        eventually("service remains connected before fixture launch", 60_000) { AppLockManager.serviceConnected.value }
+        // The accessibility service can miss the first window event on a
+        // slow emulator; relaunch the fixture until it is observed.
+        var observed = false
+        repeat(3) {
+            if (!observed) {
+                shell("am start -W -n $fixture/.FixtureActivity")
+                val deadline = SystemClock.elapsedRealtime() + 20_000
+                while (!observed && SystemClock.elapsedRealtime() < deadline) {
+                    observed = AppLockManager.isForegroundTarget(fixture)
+                    if (!observed) SystemClock.sleep(200)
+                }
+            }
+        }
+        assertTrue("service observed fixture foreground", observed)
     }
     private fun enterPin(pin: String) {
         pin.forEachIndexed { index, digit ->

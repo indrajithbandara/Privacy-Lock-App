@@ -102,6 +102,14 @@ fun PrivacyLockApp(viewModel: PrivacyViewModel, onScreenshotShieldToggle: (Boole
     // protected screen is composed. Session state is in-memory only, so
     // process recreation and backgrounding (ON_STOP) relock the app.
     var sessionUnlocked by remember { mutableStateOf(false) }
+    // First-launch enrolment happens inside this session; the user who just
+    // created the PIN is present, so do not immediately gate them out.
+    var pinWasConfigured by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(config?.hashedPin) {
+        val configured = !config?.hashedPin.isNullOrEmpty()
+        if (pinWasConfigured == false && configured) sessionUnlocked = true
+        if (config != null) pinWasConfigured = configured
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
