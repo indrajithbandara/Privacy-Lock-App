@@ -107,6 +107,13 @@ class ForegroundProtectionTest {
     }
     private fun clickText(text: String): Boolean = nodes().firstOrNull { it.isVisibleToUser && it.text?.toString() == text }?.let(::clickNode) == true
     private fun clickSwitch(): Boolean = nodes().firstOrNull { it.className?.toString() == "android.widget.Switch" && it.isEnabled }?.let(::clickNode) == true
+    private fun scrollForward(): Boolean {
+        if (nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) return true
+        val bounds = Rect().also { automation.rootInActiveWindow?.getBoundsInScreen(it) }
+        if (bounds.isEmpty) return false
+        shell("input swipe ${bounds.centerX()} ${bounds.bottom * 3 / 4} ${bounds.centerX()} ${bounds.bottom / 4} 300")
+        return true
+    }
     private fun launchSettings() {
         shell("am start -W -a android.settings.ACCESSIBILITY_SETTINGS -f 0x10008000")
     }
@@ -133,14 +140,19 @@ class ForegroundProtectionTest {
                 eventually("system settings opened") { nodes().any { it.packageName?.toString() == "com.android.settings" } }
             } else launchSettings()
             val name = context.getString(R.string.app_name)
-            eventually("accessibility settings service list") {
+            eventually("accessibility settings service list", 60_000) {
                 if (hasText(name)) return@eventually true
-                clickText("Downloaded apps") || clickText("Installed apps")
+                clickText("Downloaded apps") || clickText("Installed apps") || scrollForward()
                 false
             }
-            eventually("open service settings", 60_000) {
-                if (clickText(name)) true
-                else { shell("input swipe 540 1600 540 600 300"); false }
+            try {
+                eventually("open service settings", 60_000) {
+                    if (clickText(name)) true
+                    else { scrollForward(); false }
+                }
+            } catch (failure: AssertionError) {
+                android.util.Log.i("ForegroundProtectionTest", "Settings diagnostics: visibleTexts=${nodes().mapNotNull { it.text?.toString() }.filter { it.isNotBlank() }.distinct().take(40)}")
+                throw failure
             }
             eventually("service switch", 60_000) { clickSwitch() }
             eventually("system consent", 30_000) {
