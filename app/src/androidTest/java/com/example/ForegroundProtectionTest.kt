@@ -9,6 +9,7 @@ import android.app.KeyguardManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -116,7 +117,16 @@ class ForegroundProtectionTest {
         try {
             if (enable) {
                 val disclosure = context.getString(R.string.accessibility_settings)
-                compose.waitUntil(timeoutMillis = 30_000) { compose.onAllNodesWithText(disclosure).fetchSemanticsNodes().isNotEmpty() }
+                // A configured PIN now gates MainActivity itself; authenticate
+                // through the real gate before expecting protected screens.
+                compose.waitUntil(timeoutMillis = 30_000) {
+                    compose.onAllNodesWithText(disclosure).fetchSemanticsNodes().isNotEmpty() ||
+                        compose.onAllNodesWithTag("keypad_btn_2").fetchSemanticsNodes().isNotEmpty()
+                }
+                if (compose.onAllNodesWithText(disclosure).fetchSemanticsNodes().isEmpty()) {
+                    enterPin("246810")
+                    compose.waitUntil(timeoutMillis = 60_000) { compose.onAllNodesWithText(disclosure).fetchSemanticsNodes().isNotEmpty() }
+                }
                 compose.onNodeWithText(disclosure).assertIsDisplayed().performClick()
                 compose.onNodeWithText(context.getString(R.string.accessibility_consent_open)).assertIsDisplayed().performClick()
                 eventually("system settings opened") { nodes().any { it.packageName?.toString() == "com.android.settings" } }
