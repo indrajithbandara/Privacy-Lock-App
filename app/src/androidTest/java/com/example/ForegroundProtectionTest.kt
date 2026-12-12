@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -174,7 +175,12 @@ class ForegroundProtectionTest {
             compose.onNodeWithTag("keypad_btn_$digit").assertIsDisplayed().performTouchInput { click() }
             if (index < pin.lastIndex) {
                 val expected = context.getString(R.string.auth_digits_entered, index + 1)
-                compose.waitUntil(timeoutMillis = 15_000) { compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
+                // LockActivity renders the digit count as text; the app gate
+                // dialog exposes it only as a content description.
+                compose.waitUntil(timeoutMillis = 15_000) {
+                    compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() ||
+                        compose.onAllNodesWithContentDescription(expected).fetchSemanticsNodes().isNotEmpty()
+                }
                 android.util.Log.i("ForegroundProtectionTest", "Verified keypad length ${index + 1}")
             }
         }
