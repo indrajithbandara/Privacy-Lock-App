@@ -14,6 +14,14 @@ class PinCredentialsTest {
         assertFalse(PinCredentials.verify("731825", first))
     }
 
+    @Test fun weakAndDefaultPinsAreRejected() {
+        for (pin in listOf("123456", "654321", "111111", "000000", "121212", "12345", "abcdef")) {
+            assertTrue(PinCredentials.isWeakPin(pin))
+            assertThrows(IllegalArgumentException::class.java) { PinCredentials.create(pin) }
+        }
+        assertFalse(PinCredentials.isWeakPin("731824"))
+    }
+
     @Test fun malformedAndMissingRecordsAreRejected() {
         for (record in listOf("", "p2s256:bad:bad", "unsupported:123:456", "123")) {
             assertFalse(PinCredentials.verify("731824", record))

@@ -97,6 +97,7 @@ class PrivacyRepository(private val db: AppDatabase, private val context: Contex
     }
 
     suspend fun changePrimaryPin(currentPin: String, newPin: String): Boolean {
+        if (PinCredentials.isWeakPin(newPin)) return false
         val configuration = getConfigDirect()
         val stored = configuration.hashedPin
         if (stored.isNotEmpty()) {
@@ -121,7 +122,7 @@ class PrivacyRepository(private val db: AppDatabase, private val context: Contex
         val result = AuthenticationGate.authenticate(context, configuration.failedAttemptLimit) {
             val decoded = CredentialEnvelope.unwrap(stored) ?: return@authenticate false
             if (!PinCredentials.verify(pin, decoded)) return@authenticate false
-            if (!CredentialEnvelope.isWrapped(stored) || PinCredentials.isLegacy(decoded)) {
+            if ((!CredentialEnvelope.isWrapped(stored) || PinCredentials.isLegacy(decoded)) && !PinCredentials.isWeakPin(pin)) {
                 val upgraded = SecurityUtils.hashPin(pin)
                 return@authenticate configDao.replacePin(stored, upgraded) == 1
             }

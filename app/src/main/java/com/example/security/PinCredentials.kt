@@ -14,10 +14,20 @@ object PinCredentials {
 
     fun isLegacy(record: String): Boolean = legacyPattern.matches(record)
 
+    /** Known-default, repeated-digit and simple-sequence PINs must never be enrolled. */
+    fun isWeakPin(pin: String): Boolean {
+        if (pin.length != 6 || pin.any { it !in '0'..'9' }) return true
+        if (pin.all { it == pin[0] }) return true
+        val digits = pin.map { it - '0' }
+        if (digits.zipWithNext().all { (a, b) -> b == a + 1 }) return true
+        if (digits.zipWithNext().all { (a, b) -> b == a - 1 }) return true
+        return pin in setOf("123456", "654321", "112233", "121212", "123123", "111222", "000000", "123321")
+    }
+
     // API 24–25 have the SHA-1 PBKDF2 JCA factory, not the SHA-256 one.
     // The format records the selected algorithm; provider errors never trigger a fallback.
     fun create(pin: String, sha256Available: Boolean = true): String {
-        require(pin.length == 6 && pin.all { it in '0'..'9' })
+        require(!isWeakPin(pin)) { "Weak PINs cannot be enrolled" }
         val salt = ByteArray(16).also(random::nextBytes)
         val version = if (sha256Available) "p2s256" else "p2s1"
         val key = derive(pin, version, salt)

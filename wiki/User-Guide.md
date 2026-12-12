@@ -49,7 +49,7 @@ Privacy Lock supports three distinct credentials, each triggering a different sy
 ```
 
 ### 2.1 The Primary PIN (Your Secret Vault Key)
-* **Default**: `123456`
+* **Default**: none — you create your PIN on first launch
 * **Format**: 6-Digit Numeric
 * **Purpose**: Fully authenticates you, giving you normal access to protected applications and the primary settings dashboard.
 

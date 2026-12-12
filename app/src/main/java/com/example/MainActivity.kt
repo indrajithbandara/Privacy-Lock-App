@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDatabase
 import com.example.security.AppLockManager
@@ -95,6 +98,32 @@ fun PrivacyLockApp(viewModel: PrivacyViewModel, onScreenshotShieldToggle: (Boole
     val config by viewModel.securityConfig.collectAsStateWithLifecycle()
     val effectiveLocks by viewModel.effectiveLocks.collectAsStateWithLifecycle()
     var pendingChange by remember { mutableStateOf<Pair<LockedApp, Boolean>?>(null) }
+    // P0 authentication gate: a configured PIN must be entered before any
+    // protected screen is composed. Session state is in-memory only, so
+    // process recreation and backgrounding (ON_STOP) relock the app.
+    var sessionUnlocked by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) sessionUnlocked = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val cfg = config
+    if (cfg == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    if (cfg.hashedPin.isNotEmpty() && !sessionUnlocked) {
+        SecureAuthDialog(isOpen = true, title = stringResource(R.string.app_name),
+            randomizeKeypad = cfg.randomizeKeypad,
+            isPinConfigured = true,
+            onVerify = viewModel::verifyPin,
+            onDismiss = { /* fail closed: dismissal never unlocks */ },
+            onSuccess = { sessionUnlocked = true })
+        return
+    }
     Scaffold(bottomBar = {
         NavigationBar(modifier = Modifier.testTag("app_navigation_bar")) {
             val destinations = listOf(
