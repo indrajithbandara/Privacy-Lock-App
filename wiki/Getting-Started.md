@@ -13,7 +13,7 @@ When Privacy Lock is launched for the first time, you are guided through a multi
 |               PRIVACY LOCK STARTUP                |
 |                                                   |
 |   1. Set Primary 6-Digit Vault PIN                |
-|      [ _ _ _ _ _ _ ] (Default: 123456)             |
+|      [ _ _ _ _ _ _ ] (create your own PIN)             |
 |                                                   |
 |   2. Enable Required System Permissions:          |
 |      [x] Accessibility Service                     |
@@ -27,7 +27,7 @@ When Privacy Lock is launched for the first time, you are guided through a multi
 ```
 
 ### 1.1 Establish Your Primary Vault PIN
-* By default, a fallback PIN of `123456` is configured inside the database.
+* There is no default or fallback PIN. You must create your own PIN on first launch before protected functionality is available.
 * Upon first startup, you will be prompted with a setup dialog to establish your unique, secure 6-digit Vault PIN.
 * Choose a code that is memorizable but difficult to guess. Avoid repeating numbers (e.g., `111111`) or simple sequences (e.g., `123456`).
 
