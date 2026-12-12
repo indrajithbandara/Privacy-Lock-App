@@ -147,7 +147,10 @@ class ForegroundProtectionTest {
             }
             try {
                 eventually("open service settings", 60_000) {
-                    if (clickText(name)) true
+                    // The detail page shows a switch and a "Use <name>" row;
+                    // the service name itself may not be clickable there.
+                    if (nodes().any { it.className?.toString() == "android.widget.Switch" }) true
+                    else if (clickText(name)) true
                     else { scrollForward(); false }
                 }
             } catch (failure: AssertionError) {
@@ -186,11 +189,16 @@ class ForegroundProtectionTest {
         repeat(3) {
             if (!observed) {
                 shell("am start -W -n $fixture/.FixtureActivity")
+                // On older APIs UiAutomation can suppress other accessibility
+                // services; disconnect it while waiting for the real service
+                // to observe the fixture, then reconnect for assertions.
+                automation.destroy()
                 val deadline = SystemClock.elapsedRealtime() + 20_000
                 while (!observed && SystemClock.elapsedRealtime() < deadline) {
                     observed = AppLockManager.isForegroundTarget(fixture)
                     if (!observed) SystemClock.sleep(200)
                 }
+                automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
             }
         }
         if (!observed) {
@@ -199,7 +207,12 @@ class ForegroundProtectionTest {
             shell("input keyevent KEYCODE_HOME")
             SystemClock.sleep(1000)
             shell("am start -W -n $fixture/.FixtureActivity")
-            eventually("service observed fixture foreground", 30_000) { AppLockManager.isForegroundTarget(fixture) }
+            automation.destroy()
+            try {
+                eventually("service observed fixture foreground", 30_000) { AppLockManager.isForegroundTarget(fixture) }
+            } finally {
+                automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            }
         }
     }
     private fun enterPin(pin: String) {
