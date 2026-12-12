@@ -18,8 +18,8 @@ The app needs Accessibility (to monitor active apps), Display Over Other Apps (t
 ### Q4: Does the application connect to any cloud server?
 No. Privacy Lock is strictly offline-first. All configurations, logs, and databases reside exclusively inside secure local device storage.
 
-### Q5: How do I change the default Vault PIN on first launch?
-Navigate to **Settings > Change PIN**, enter your current PIN (default: `123456`), select a new 6-digit numeric combination, and tap Save.
+### Q5: Is there a default Vault PIN?
+No. There is no default PIN. On first launch you must create and confirm your own PIN. To change it later, navigate to **Settings > Change PIN**, authenticate with your current PIN, then set a new one.
 
 ### Q6: Can I use a 4-digit PIN instead of a 6-digit PIN?
 No. To maintain strong defensive entropy against brute-force attempts, Privacy Lock strictly enforces a 6-digit numeric pattern.
