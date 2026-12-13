@@ -67,10 +67,33 @@ class AppAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val name = event.packageName?.toString() ?: return
-        if (name == packageName && (event.className?.toString() == LockActivity::class.java.name ||
-                AppLockManager.hasVisibleLockPrompt())) return
+        // Our own windows (the lock prompt) and transient system overlays
+        // (biometric prompt, permission dialog, keyboard) are not app
+        // switches. Treating them as foreground changes overwrote the
+        // protected package as the foreground target, so a successful
+        // authentication was then rejected as "stale" and the user was
+        // sent home instead of into the unlocked app. The window event
+        // for the lock prompt can also arrive before onResume() marks it
+        // visible, so the class/visibility check alone was not enough.
+        if (name == packageName || name in TRANSIENT_OVERLAY_PACKAGES ||
+            name == currentInputMethodPackage()) return
 
         evaluateForeground(name)
+    }
+
+    private fun currentInputMethodPackage(): String? =
+        android.provider.Settings.Secure.getString(
+            contentResolver,
+            android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
+        )?.let { android.content.ComponentName.unflattenFromString(it)?.packageName }
+
+    private companion object {
+        val TRANSIENT_OVERLAY_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.samsung.android.biometrics.app.setting"
+        )
     }
 
     private fun evaluateForeground(name: String) {

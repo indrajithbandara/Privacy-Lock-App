@@ -54,15 +54,29 @@ object AppLockManager {
     fun isForegroundTarget(packageName: String): Boolean = foregroundTarget == packageName
 
     /** The lock activity belongs to this app; its internal window events are not app switches. */
-    internal fun reportLockPromptVisible(packageName: String?) {
+    internal fun reportLockPromptVisible(packageName: String?): Unit = synchronized(foregroundStateLock) {
         visibleLockPrompt = packageName
     }
 
-    internal fun hasVisibleLockPrompt(): Boolean = visibleLockPrompt != null
+    internal fun hasVisibleLockPrompt(): Boolean = synchronized(foregroundStateLock) {
+        visibleLockPrompt != null
+    }
 
-    /** A completed authentication is valid only for the still-current foreground request. */
+    /**
+     * A completed authentication is valid for the still-current request:
+     * either the protected package is still the recorded foreground target,
+     * or its lock prompt is the one currently visible. The visible prompt
+     * is authoritative on its own — transient system windows (biometric
+     * UI, keyboard) must not invalidate an authentication the user just
+     * completed on that prompt. A prompt for a different package, or no
+     * prompt and a different foreground target, remains stale and denied.
+     */
     fun grantForegroundSession(packageName: String): Boolean = synchronized(foregroundStateLock) {
-        if (foregroundTarget != packageName || !_serviceConnected.value) return@synchronized false
+        if (!_serviceConnected.value) return@synchronized false
+        if (foregroundTarget != packageName && visibleLockPrompt != packageName) {
+            return@synchronized false
+        }
+        foregroundTarget = packageName
         temporarilyUnlockPackage(packageName)
         true
     }

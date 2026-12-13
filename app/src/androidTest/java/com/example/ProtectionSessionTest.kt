@@ -29,6 +29,31 @@ class ProtectionSessionTest {
         }
     }
 
+    @Test fun visibleLockPromptSurvivesTransientForegroundOverwrite() {
+        // Regression: on Samsung devices the lock prompt's own window event
+        // (or the biometric system UI) overwrote the foreground target, so
+        // correct PIN/fingerprint authentication was rejected as stale and
+        // the protected app closed to the home screen instead of unlocking.
+        val connected = AppLockManager.serviceConnected.value
+        AppLockManager.clearTemporaryUnlocks()
+        AppLockManager.reportServiceConnected(true)
+        try {
+            AppLockManager.setForegroundTarget("fixture.first")
+            AppLockManager.reportLockPromptVisible("fixture.first")
+            AppLockManager.setForegroundTarget("com.android.systemui")
+            assertTrue(AppLockManager.grantForegroundSession("fixture.first"))
+            assertTrue(AppLockManager.isPackageTemporarilyUnlocked("fixture.first"))
+            assertTrue(AppLockManager.isForegroundTarget("fixture.first"))
+            // A different package with no visible prompt is still stale.
+            assertFalse(AppLockManager.grantForegroundSession("fixture.second"))
+        } finally {
+            AppLockManager.reportLockPromptVisible(null)
+            AppLockManager.clearTemporaryUnlocks()
+            AppLockManager.setForegroundTarget(null)
+            AppLockManager.reportServiceConnected(connected)
+        }
+    }
+
     @Test fun switchingTargetRevokesImmediateSession() {
         AppLockManager.clearTemporaryUnlocks()
         AppLockManager.setForegroundTarget("fixture.first")
