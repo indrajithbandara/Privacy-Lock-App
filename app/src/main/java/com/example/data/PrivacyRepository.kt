@@ -226,8 +226,24 @@ class PrivacyRepository(private val db: AppDatabase, private val context: Contex
 
     suspend fun syncInstalledApps(context: Context) {
         val pm = context.packageManager
+        // Discover every user-launchable app: user-installed, pre-installed
+        // system/OEM (e.g. Samsung Gallery/My Files), Galaxy Store, Play
+        // and sideloaded. The manifest <queries> MAIN/LAUNCHER intent makes
+        // these visible under Android 11+ package-visibility rules without
+        // QUERY_ALL_PACKAGES. Union the launcher-activity query with the
+        // installed-applications list so OEM apps are not missed, then keep
+        // only packages that actually have a launcher entry.
         val installedApps = try {
+            val byPackage = linkedMapOf<String, android.content.pm.ApplicationInfo>()
+            val launcher = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(launcher, 0).forEach { resolveInfo ->
+                val info = resolveInfo.activityInfo.applicationInfo
+                byPackage[info.packageName] = info
+            }
             pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+                .forEach { byPackage.putIfAbsent(it.packageName, it) }
+            byPackage.values.filter { pm.getLaunchIntentForPackage(it.packageName) != null }
         } catch (e: Exception) {
             return
         }

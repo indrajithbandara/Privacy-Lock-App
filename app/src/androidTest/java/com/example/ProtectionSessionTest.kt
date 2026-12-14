@@ -77,5 +77,11 @@ class ProtectionSessionTest {
         assertFalse(AppLockManager.isPackageTemporarilyUnlocked("fixture.first"))
         assertFalse(AppLockManager.canProtect(context, context.packageName))
         assertFalse(AppLockManager.canProtect(context, "com.android.settings"))
+        // Pre-installed OEM apps must be protectable when present/launchable.
+        for (pkg in listOf("com.sec.android.gallery3d", "com.sec.android.app.myfiles")) {
+            if (context.packageManager.getLaunchIntentForPackage(pkg) != null) {
+                assertTrue(AppLockManager.canProtect(context, pkg))
+            }
+        }
     }
 }

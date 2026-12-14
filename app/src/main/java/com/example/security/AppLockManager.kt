@@ -2,7 +2,6 @@ package com.example.security
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import com.example.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -81,17 +80,24 @@ object AppLockManager {
         true
     }
 
-    /** Keep owner controls and system functions outside the locker's scope. */
+    /**
+     * User-launchable apps are protectable whether user-installed or
+     * pre-installed system/OEM apps (Samsung Gallery, My Files, ...).
+     * See [AppDiscoveryPolicy] for the narrow exclusions.
+     */
     fun canProtect(context: Context, packageName: String): Boolean {
-        if (packageName == context.packageName) return false
         return try {
             val pm = context.packageManager
             val info = pm.getApplicationInfo(packageName, 0)
-            if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) return false
-            if (pm.getLaunchIntentForPackage(packageName) == null) return false
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            pm.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
-                .none { it.activityInfo.packageName == packageName }
+            AppDiscoveryPolicy.isEligible(
+                ownPackage = context.packageName,
+                packageName = packageName,
+                enabled = info.enabled,
+                hasLauncherActivity = pm.getLaunchIntentForPackage(packageName) != null,
+                isHomeLauncher = pm.queryIntentActivities(home, 0)
+                    .any { it.activityInfo.packageName == packageName },
+            )
         } catch (_: Exception) { false }
     }
 
